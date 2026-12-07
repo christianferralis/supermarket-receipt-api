@@ -65,3 +65,29 @@ jobs:
         with:
           name: "dist"
           path: "dist/"
+
+  image:
+    name: "Docker image"
+    needs: "checks"
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 10
+    permissions:
+      contents: "read"
+      packages: "write"
+    steps:
+      - name: "Récupérer le code"
+        uses: "actions/checkout@v7.0.1"
+        with:
+          persist-credentials: false
+      - name: "Préparer"
+        uses: "./.github/actions/preparer"
+      - name: "Construire l'image Docker"
+        run: docker build -t ghcr.io/christianferralis/supermarket-api:${{ github.sha }} .
+      - name: "Vérifier l'image"
+        run: bash scripts/verify-image.sh ghcr.io/christianferralis/supermarket-api:${{ github.sha }}
+      - name: "Se connecter à GitHub Container Registry"
+        env:
+          TOKEN: ${{ github.token }}
+        run: printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: "Publier l'image Docker"
+        run: docker push ghcr.io/christianferralis/supermarket-api:${{ github.sha }}
