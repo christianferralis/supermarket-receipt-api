@@ -1,0 +1,11 @@
+FROM python:3.13-slim
+WORKDIR /app
+COPY --from=ghcr.io/astral-sh/uv:0.13.6 /uv /uvx /bin/
+COPY pyproject.toml uv.lock .
+RUN uv sync --locked --no-install-project
+COPY src src
+RUN uv sync --locked
+COPY db db
+COPY tests tests
+ENV PATH="/app/.venv/bin:$PATH"
+CMD ["pytest", "tests/unit", "tests/integration"]
