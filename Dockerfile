@@ -6,4 +6,4 @@ RUN uv sync --locked --no-dev --no-install-project
 COPY src src
 RUN uv sync --locked --no-dev
 ENV PATH="/app/.venv/bin:$PATH"
-CMD ["uvicorn", "supermarket_receipt_api.main:app", "--host", "0.0.0.0", "--port", "8080"]
+CMD ["uvicorn", "supermarket_receipt_api.main:app", "--host", "0.0.0.0", "--port", "8000"]
