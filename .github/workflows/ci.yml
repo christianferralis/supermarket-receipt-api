@@ -81,6 +81,10 @@ jobs:
           persist-credentials: false
       - name: "Préparer"
         uses: "./.github/actions/preparer"
+      - name: "Construire l'image Docker de test"
+        run: docker build -f Dockerfile.test -t ghcr.io/christianferralis/supermarket-api-test:${{ github.sha }} .
+      - name: "Vérifier l'image de test"
+        run: docker run --rm ghcr.io/christianferralis/supermarket-api-test:${{ github.sha }}
       - name: "Construire l'image Docker"
         run: docker build -t ghcr.io/christianferralis/supermarket-api:${{ github.sha }} .
       - name: "Vérifier l'image"
