@@ -9,7 +9,7 @@ name: "ci"
     paths-ignore: ["**.md"]
 
 concurrency:
-  group: "ci"
+  group: "ci-${{ github.ref }}"
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -49,6 +49,7 @@ jobs:
   build:
     name: "Build"
     needs: "checks"
+    if: github.event_name == 'push'
     runs-on: "ubuntu-latest"
     timeout-minutes: 5
     steps:
@@ -68,6 +69,7 @@ jobs:
 
   image:
     name: "Docker image"
+    if: github.event_name == 'push'
     needs: "checks"
     runs-on: "ubuntu-latest"
     timeout-minutes: 10
@@ -86,7 +88,7 @@ jobs:
       - name: "Vérifier l'image de test"
         run: docker run --rm ghcr.io/christianferralis/supermarket-api-test:${{ github.sha }}
       - name: "Construire l'image Docker"
-        run: docker build -t ghcr.io/christianferralis/supermarket-api:${{ github.sha }} .
+        run: docker build --build-arg APP_VERSION=${{ github.sha }} -t ghcr.io/christianferralis/supermarket-api:${{ github.sha }} .
       - name: "Vérifier l'image"
         run: bash scripts/verify-image.sh ghcr.io/christianferralis/supermarket-api:${{ github.sha }}
       - name: "Se connecter à GitHub Container Registry"
@@ -95,3 +97,31 @@ jobs:
         run: printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
       - name: "Publier l'image Docker"
         run: docker push ghcr.io/christianferralis/supermarket-api:${{ github.sha }}
+  deploy:
+    name: "Déploiement"
+    needs: "image"
+    if: github.ref == 'refs/heads/main' && vars.ENABLE_LOCAL_DEPLOY == 'true'
+    runs-on: ["self-hosted", "docker-td"]
+    timeout-minutes: 10
+    concurrency:
+      group: "deploy"
+      cancel-in-progress: false
+    steps:
+      - name: "Récupérer le code"
+        uses: "actions/checkout@v7.0.1"
+        with:
+          persist-credentials: false
+      - name: "Démarrer l'application"
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker compose pull api
+          docker compose up -d --wait
+      - name: "Vérifier la version déployée"
+        env:
+          ATTENDU: ${{ github.sha }}
+        run: |
+          recu=$(curl -fsS --retry 10 --retry-all-errors --retry-delay 2 http://127.0.0.1:8000/version)
+          echo "Version reçue : $recu"
+          test "$recu" = "{\"version\":\"$ATTENDU\"}"
+  
