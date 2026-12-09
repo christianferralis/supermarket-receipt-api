@@ -1,0 +1,29 @@
+name: "supermarket-td"
+
+services:
+  db:
+    image: "postgres:17"
+    environment:
+      POSTGRES_USER: "supermarket"
+      POSTGRES_PASSWORD: "td-local"
+      POSTGRES_DB: "supermarket"
+    volumes:
+      - "db-data:/var/lib/postgresql/data"
+      - "./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro"
+    healthcheck:
+      test: ["CMD", "pg_isready","-h", "127.0.0.1", "-U", "supermarket", "-d", "supermarket"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+  api:
+    image: "ghcr.io/christianferralis/supermarket-api:${IMAGE_TAG}"
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      DATABASE_URL: "postgresql://supermarket:td-local@db:5432/supermarket"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:
