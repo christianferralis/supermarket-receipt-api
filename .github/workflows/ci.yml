@@ -124,4 +124,8 @@ jobs:
           recu=$(curl -fsS --retry 10 --retry-all-errors --retry-delay 2 http://127.0.0.1:8000/version)
           echo "Version reçue : $recu"
           test "$recu" = "{\"version\":\"$ATTENDU\"}"
+      - name: Déployer Blue et Green avec Compose
+        shell: bash
+        working-directory: .
+        run: bash td-blue-green/deploy.sh
   
