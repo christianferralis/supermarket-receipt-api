@@ -46,6 +46,27 @@ jobs:
           name: "coverage-report"
           path: "htmlcov/"
 
+  terraform:
+    name: "CI - terraform"
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: "infra"
+    steps:
+      - name: "Récupérer le code"
+        uses: "actions/checkout@v7.0.1"
+        with:
+          persist-credentials: false
+      - name: "Installer Terraform"
+        uses: "hashicorp/setup-terraform@v4.0.1"
+      - name: "Vérifier le format"
+        run: terraform fmt -check
+      - name: "Initialiser sans state"
+        run: terraform init -backend=false
+      - name: "Valider la configuration"
+        run: terraform validate
+
   build:
     name: "Build"
     needs: "checks"
@@ -70,7 +91,7 @@ jobs:
   image:
     name: "Docker image"
     if: github.event_name == 'push'
-    needs: "checks"
+    needs: ["checks", "terraform"]
     runs-on: "ubuntu-latest"
     timeout-minutes: 10
     permissions:
@@ -119,6 +140,18 @@ jobs:
         run: |
           docker compose pull api
           docker compose up -d --wait
+      - name: "Déployer Gatus avec Terraform"
+        shell: bash
+        working-directory: infra
+        env:
+          TF_STATE_PATH: "${{ vars.TF_STATE_PATH }}"
+        run: |
+          test -n "$TF_STATE_PATH"
+          endpoint="$(docker context inspect --format '{{.Endpoints.docker.Host}}')"
+          export TF_VAR_docker_host="$endpoint"
+          terraform init -input=false -reconfigure -backend-config="path=$TF_STATE_PATH"
+          terraform plan -input=false -out=gatus.tfplan
+          terraform apply -input=false gatus.tfplan
       - name: "Vérifier la version déployée"
         env:
           ATTENDU: ${{ github.sha }}
